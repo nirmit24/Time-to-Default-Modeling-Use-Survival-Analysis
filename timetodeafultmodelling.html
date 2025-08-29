@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loan Default Risk Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js Library -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        :root {
+            --bg-color-start: #111827;
+            --bg-color-end: #1a202c;
+            --card-bg-color: rgba(41, 51, 69, 0.7); /* Semi-transparent gray-700 */
+            --border-color: rgba(74, 85, 104, 0.4); /* Semi-transparent gray-600 */
+            --text-color: #f3f4f6;
+            --primary-accent: #8b5cf6; /* Violet-500 */
+            --secondary-accent: #ec4899; /* Pink-500 */
+            --success-accent: #14b8a6; /* Teal-500 */
+            --warning-accent: #f59e0b; /* Amber-500 */
+            --danger-accent: #ef4444; /* Red-500 */
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-image: linear-gradient(135deg, var(--bg-color-start), var(--bg-color-end));
+            background-attachment: fixed;
+            color: var(--text-color);
+        }
+
+        .glass-card {
+            background-color: var(--card-bg-color);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+        }
+        
+        .glass-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2), 0 0 15px var(--primary-accent);
+        }
+
+        .header-title {
+            background: linear-gradient(90deg, var(--primary-accent), var(--secondary-accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Custom styling for dual-range sliders */
+        .slider-container {
+            position: relative;
+            height: 25px;
+            display: flex;
+            align-items: center;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            position: absolute;
+            background: transparent;
+            pointer-events: none;
+            margin: 0;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 4px;
+            background: rgba(74, 85, 104, 0.5); /* Semi-transparent gray-600 */
+            border-radius: 2px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            pointer-events: all;
+            width: 20px;
+            height: 20px;
+            background-color: var(--primary-accent);
+            border-radius: 50%;
+            cursor: pointer;
+            margin-top: -8px; /* Center thumb on track */
+            transition: transform 0.1s ease, box-shadow 0.2s ease;
+        }
+        input[type="range"]:active::-webkit-slider-thumb {
+            transform: scale(1.15);
+            box-shadow: 0 0 10px var(--primary-accent);
+        }
+        .chart-subtitle {
+            font-size: 0.8rem;
+            color: #9ca3af; /* gray-400 */
+            text-align: center;
+            margin-top: -1rem;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-7xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold header-title">Loan Default Risk Dashboard</h1>
+            <p class="text-lg text-gray-400 mt-2">Interactive dashboard based on SPSS survival analysis results</p>
+        </header>
+
+        <!-- Filters Section -->
+        <section class="glass-card p-6 rounded-2xl shadow-lg mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                <div class="filter-control">
+                    <label for="creditScore" class="block font-semibold mb-2">Credit Score: <span id="creditScoreValue" class="font-normal text-violet-400">500 - 850</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="creditScoreMin" min="500" max="850" value="500">
+                        <input type="range" id="creditScoreMax" min="500" max="850" value="850">
+                    </div>
+                </div>
+                <div class="filter-control">
+                    <label for="ltiRatio" class="block font-semibold mb-2">LTI Ratio: <span id="ltiRatioValue" class="font-normal text-violet-400">0.10 - 0.70</span></label>
+                     <div class="slider-container">
+                        <input type="range" id="ltiRatioMin" min="0.1" max="0.7" value="0.1" step="0.01">
+                        <input type="range" id="ltiRatioMax" min="0.1" max="0.7" value="0.7" step="0.01">
+                    </div>
+                </div>
+                <div class="filter-control">
+                    <label for="loanPurpose" class="block font-semibold mb-2">Loan Purpose</label>
+                    <select id="loanPurpose" class="w-full bg-gray-800 border border-gray-600 rounded-lg p-2 focus:ring-2 focus:ring-violet-500 focus:outline-none">
+                        <option value="All">All</option>
+                        <option value="Home">Home</option>
+                        <option value="Business">Business</option>
+                        <option value="Personal">Personal</option>
+                        <option value="Car">Car</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- KPI Cards Section -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-6 mb-8">
+            <div class="kpi-card glass-card p-6 rounded-2xl shadow-lg text-center">
+                <h2 class="text-gray-400 text-md">Total Loans</h2>
+                <p id="totalLoans" class="text-4xl font-bold mt-2" style="color: var(--primary-accent);">--</p>
+            </div>
+            <div class="kpi-card glass-card p-6 rounded-2xl shadow-lg text-center">
+                <h2 class="text-gray-400 text-md">Default Rate</h2>
+                <p id="defaultRate" class="text-4xl font-bold mt-2" style="color: var(--danger-accent);">--</p>
+            </div>
+            <div class="kpi-card glass-card p-6 rounded-2xl shadow-lg text-center">
+                <h2 class="text-gray-400 text-md">Avg. Time to Default</h2>
+                <p id="avgTimeToDefault" class="text-4xl font-bold mt-2" style="color: var(--warning-accent);">--</p>
+            </div>
+            <div class="kpi-card glass-card p-6 rounded-2xl shadow-lg text-center">
+                <h2 class="text-gray-400 text-md">Avg. Credit Score</h2>
+                <p id="avgCreditScore" class="text-4xl font-bold mt-2" style="color: var(--success-accent);">--</p>
+            </div>
+        </section>
+
+        <!-- Charts Section -->
+        <main class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="chart-container glass-card p-6 rounded-2xl shadow-lg">
+                <h3 class="text-xl font-semibold text-center mb-4">Portfolio Survival Over Time</h3>
+                <canvas id="survivalCurveChart"></canvas>
+            </div>
+            <div class="chart-container glass-card p-6 rounded-2xl shadow-lg">
+                <h3 class="text-xl font-semibold text-center mb-4">Portfolio by Loan Purpose</h3>
+                <div class="max-w-xs mx-auto">
+                   <canvas id="loanPurposeChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-container glass-card p-6 rounded-2xl shadow-lg">
+                <h3 class="text-xl font-semibold text-center mb-4">Key Risk Drivers</h3>
+                 <p class="chart-subtitle">From SPSS Cox Regression</p>
+                <canvas id="hazardRatioChart"></canvas>
+            </div>
+            <div class="chart-container glass-card p-6 rounded-2xl shadow-lg">
+                <h3 class="text-xl font-semibold text-center mb-4">Credit Score Distribution</h3>
+                <canvas id="creditScoreDistributionChart"></canvas>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- 1. DATA ---
+            const loanData = [
+                {"CustomerID":1,"Months_on_Book":36,"Default_Status":0,"Credit_Score":780,"LTI_Ratio":0.25,"Loan_Purpose":"Home"},
+                {"CustomerID":2,"Months_on_Book":18,"Default_Status":1,"Credit_Score":620,"LTI_Ratio":0.45,"Loan_Purpose":"Personal"},
+                {"CustomerID":3,"Months_on_Book":36,"Default_Status":0,"Credit_Score":810,"LTI_Ratio":0.21,"Loan_Purpose":"Car"},
+                {"CustomerID":4,"Months_on_Book":25,"Default_Status":1,"Credit_Score":590,"LTI_Ratio":0.55,"Loan_Purpose":"Business"},
+                {"CustomerID":5,"Months_on_Book":36,"Default_Status":0,"Credit_Score":750,"LTI_Ratio":0.33,"Loan_Purpose":"Home"},
+                {"CustomerID":6,"Months_on_Book":32,"Default_Status":0,"Credit_Score":690,"LTI_Ratio":0.28,"Loan_Purpose":"Car"},
+                {"CustomerID":7,"Months_on_Book":12,"Default_Status":1,"Credit_Score":640,"LTI_Ratio":0.48,"Loan_Purpose":"Personal"},
+                {"CustomerID":8,"Months_on_Book":36,"Default_Status":0,"Credit_Score":820,"LTI_Ratio":0.19,"Loan_Purpose":"Home"},
+                {"CustomerID":9,"Months_on_Book":29,"Default_Status":1,"Credit_Score":610,"LTI_Ratio":0.52,"Loan_Purpose":"Business"},
+                {"CustomerID":10,"Months_on_Book":36,"Default_Status":0,"Credit_Score":790,"LTI_Ratio":0.26,"Loan_Purpose":"Car"},
+                {"CustomerID":11,"Months_on_Book":36,"Default_Status":0,"Credit_Score":730,"LTI_Ratio":0.35,"Loan_Purpose":"Personal"},
+                {"CustomerID":12,"Months_on_Book":22,"Default_Status":1,"Credit_Score":580,"LTI_Ratio":0.6,"Loan_Purpose":"Business"},
+                {"CustomerID":13,"Months_on_Book":36,"Default_Status":0,"Credit_Score":760,"LTI_Ratio":0.31,"Loan_Purpose":"Home"},
+                {"CustomerID":14,"Months_on_Book":15,"Default_Status":1,"Credit_Score":660,"LTI_Ratio":0.42,"Loan_Purpose":"Personal"},
+                {"CustomerID":15,"Months_on_Book":36,"Default_Status":0,"Credit_Score":710,"LTI_Ratio":0.29,"Loan_Purpose":"Car"},
+                {"CustomerID":16,"Months_on_Book":9,"Default_Status":1,"Credit_Score":550,"LTI_Ratio":0.65,"Loan_Purpose":"Business"},
+                {"CustomerID":17,"Months_on_Book":36,"Default_Status":0,"Credit_Score":800,"LTI_Ratio":0.2,"Loan_Purpose":"Home"},
+                {"CustomerID":18,"Months_on_Book":31,"Default_Status":0,"Credit_Score":680,"LTI_Ratio":0.37,"Loan_Purpose":"Personal"},
+                {"CustomerID":19,"Months_on_Book":20,"Default_Status":1,"Credit_Score":630,"LTI_Ratio":0.49,"Loan_Purpose":"Car"},
+                {"CustomerID":20,"Months_on_Book":36,"Default_Status":0,"Credit_Score":770,"LTI_Ratio":0.24,"Loan_Purpose":"Home"},
+                {"CustomerID":21,"Months_on_Book":36,"Default_Status":0,"Credit_Score":720,"LTI_Ratio":0.36,"Loan_Purpose":"Personal"},
+                {"CustomerID":22,"Months_on_Book":28,"Default_Status":1,"Credit_Score":600,"LTI_Ratio":0.58,"Loan_Purpose":"Business"},
+                {"CustomerID":23,"Months_on_Book":36,"Default_Status":0,"Credit_Score":790,"LTI_Ratio":0.22,"Loan_Purpose":"Home"},
+                {"CustomerID":24,"Months_on_Book":11,"Default_Status":1,"Credit_Score":650,"LTI_Ratio":0.47,"Loan_Purpose":"Personal"},
+                {"CustomerID":25,"Months_on_Book":36,"Default_Status":0,"Credit_Score":830,"LTI_Ratio":0.18,"Loan_Purpose":"Car"},
+                {"CustomerID":26,"Months_on_Book":19,"Default_Status":1,"Credit_Score":570,"LTI_Ratio":0.62,"Loan_Purpose":"Business"},
+                {"CustomerID":27,"Months_on_Book":36,"Default_Status":0,"Credit_Score":740,"LTI_Ratio":0.32,"Loan_Purpose":"Home"},
+                {"CustomerID":28,"Months_on_Book":36,"Default_Status":0,"Credit_Score":700,"LTI_Ratio":0.3,"Loan_Purpose":"Car"},
+                {"CustomerID":29,"Months_on_Book":14,"Default_Status":1,"Credit_Score":620,"LTI_Ratio":0.51,"Loan_Purpose":"Personal"},
+                {"CustomerID":30,"Months_on_Book":26,"Default_Status":1,"Credit_Score":590,"LTI_Ratio":0.57,"Loan_Purpose":"Business"},
+                {"CustomerID":31,"Months_on_Book":36,"Default_Status":0,"Credit_Score":780,"LTI_Ratio":0.27,"Loan_Purpose":"Home"},
+                {"CustomerID":32,"Months_on_Book":36,"Default_Status":0,"Credit_Score":750,"LTI_Ratio":0.34,"Loan_Purpose":"Car"},
+                {"CustomerID":33,"Months_on_Book":17,"Default_Status":1,"Credit_Score":610,"LTI_Ratio":0.53,"Loan_Purpose":"Personal"},
+                {"CustomerID":34,"Months_on_Book":36,"Default_Status":0,"Credit_Score":810,"LTI_Ratio":0.23,"Loan_Purpose":"Home"},
+                {"CustomerID":35,"Months_on_Book":23,"Default_Status":1,"Credit_Score":560,"LTI_Ratio":0.64,"Loan_Purpose":"Business"},
+                {"CustomerID":36,"Months_on_Book":36,"Default_Status":0,"Credit_Score":690,"LTI_Ratio":0.38,"Loan_Purpose":"Car"},
+                {"CustomerID":37,"Months_on_Book":36,"Default_Status":0,"Credit_Score":770,"LTI_Ratio":0.28,"Loan_Purpose":"Personal"},
+                {"CustomerID":38,"Months_on_Book":8,"Default_Status":1,"Credit_Score":540,"LTI_Ratio":0.68,"Loan_Purpose":"Business"},
+                {"CustomerID":39,"Months_on_Book":36,"Default_Status":0,"Credit_Score":800,"LTI_Ratio":0.21,"Loan_Purpose":"Home"},
+                {"CustomerID":40,"Months_on_Book":21,"Default_Status":1,"Credit_Score":640,"LTI_Ratio":0.5,"Loan_Purpose":"Car"},
+                {"CustomerID":41,"Months_on_Book":36,"Default_Status":0,"Credit_Score":760,"LTI_Ratio":0.3,"Loan_Purpose":"Personal"},
+                {"CustomerID":42,"Months_on_Book":16,"Default_Status":1,"Credit_Score":600,"LTI_Ratio":0.56,"Loan_purpose":"Business"},
+                {"CustomerID":43,"Months_on_Book":36,"Default_Status":0,"Credit_Score":730,"LTI_Ratio":0.33,"Loan_Purpose":"Home"},
+                {"CustomerID":44,"Months_on_Book":36,"Default_Status":0,"Credit_Score":720,"LTI_Ratio":0.29,"Loan_Purpose":"Car"},
+                {"CustomerID":45,"Months_on_Book":13,"Default_Status":1,"Credit_Score":630,"LTI_Ratio":0.48,"Loan_Purpose":"Personal"},
+                {"CustomerID":46,"Months_on_Book":24,"Default_Status":1,"Credit_Score":580,"LTI_Ratio":0.59,"Loan_Purpose":"Business"},
+                {"CustomerID":47,"Months_on_Book":36,"Default_Status":0,"Credit_Score":790,"LTI_Ratio":0.25,"Loan_Purpose":"Home"},
+                {"CustomerID":48,"Months_on_Book":36,"Default_Status":0,"Credit_Score":680,"LTI_Ratio":0.39,"Loan_Purpose":"Car"},
+                {"CustomerID":49,"Months_on_Book":10,"Default_Status":1,"Credit_Score":570,"LTI_Ratio":0.61,"Loan_Purpose":"Personal"},
+                {"CustomerID":50,"Months_on_Book":30,"Default_Status":0,"Credit_Score":710,"LTI_Ratio":0.35,"Loan_Purpose":"Business"},
+                {"CustomerID":51,"Months_on_Book":36,"Default_Status":0,"Credit_Score":820,"LTI_Ratio":0.19,"Loan_Purpose":"Home"},
+                {"CustomerID":52,"Months_on_Book":36,"Default_Status":0,"Credit_Score":740,"LTI_Ratio":0.31,"Loan_Purpose":"Car"},
+                {"CustomerID":53,"Months_on_Book":27,"Default_Status":1,"Credit_Score":620,"LTI_Ratio":0.54,"Loan_Purpose":"Personal"},
+                {"CustomerID":54,"Months_on_Book":36,"Default_Status":0,"Credit_Score":800,"LTI_Ratio":0.24,"Loan_Purpose":"Home"},
+                {"CustomerID":55,"Months_on_Book":18,"Default_Status":1,"Credit_Score":590,"LTI_Ratio":0.58,"Loan_Purpose":"Business"},
+                {"CustomerID":56,"Months_on_Book":36,"Default_Status":0,"Credit_Score":700,"LTI_Ratio":0.36,"Loan_Purpose":"Car"},
+                {"CustomerID":57,"Months_on_Book":36,"Default_Status":0,"Credit_Score":780,"LTI_Ratio":0.26,"Loan_Purpose":"Personal"},
+                {"CustomerID":58,"Months_on_Book":22,"Default_Status":1,"Credit_Score":610,"LTI_Ratio":0.52,"Loan_Purpose":"Business"},
+                {"CustomerID":59,"Months_on_Book":36,"Default_Status":0,"Credit_Score":750,"LTI_Ratio":0.32,"Loan_Purpose":"Home"},
+                {"CustomerID":60,"Months_on_Book":15,"Default_Status":1,"Credit_Score":650,"LTI_Ratio":0.46,"Loan_Purpose":"Car"},
+                {"CustomerID":61,"Months_on_Book":36,"Default_Status":0,"Credit_Score":790,"LTI_Ratio":0.23,"Loan_Purpose":"Personal"},
+                {"CustomerID":62,"Months_on_Book":9,"Default_Status":1,"Credit_Score":560,"LTI_Ratio":0.63,"Loan_Purpose":"Business"},
+                {"CustomerID":63,"Months_on_Book":36,"Default_Status":0,"Credit_Score":770,"LTI_Ratio":0.27,"Loan_Purpose":"Home"},
+                {"CustomerID":64,"Months_on_Book":36,"Default_Status":0,"Credit_Score":710,"LTI_Ratio":0.34,"Loan_Purpose":"Car"},
+                {"CustomerID":65,"Months_on_Book":12,"Default_Status":1,"Credit_Score":630,"LTI_Ratio":0.5,"Loan_Purpose":"Personal"},
+                {"CustomerID":66,"Months_on_Book":36,"Default_Status":0,"Credit_Score":810,"LTI_Ratio":0.2,"Loan_Purpose":"Business"},
+                {"CustomerID":67,"Months_on_Book":36,"Default_Status":0,"Credit_Score":760,"LTI_Ratio":0.29,"Loan_Purpose":"Home"},
+                {"CustomerID":68,"Months_on_Book":19,"Default_Status":1,"Credit_Score":600,"LTI_Ratio":0.55,"Loan_Purpose":"Car"},
+                {"CustomerID":69,"Months_on_Book":36,"Default_Status":0,"Credit_Score":730,"LTI_Ratio":0.33,"Loan_Purpose":"Personal"},
+                {"CustomerID":70,"Months_on_Book":26,"Default_Status":1,"Credit_Score":580,"LTI_Ratio":0.6,"Loan_Purpose":"Business"},
+                {"CustomerID":71,"Months_on_Book":36,"Default_Status":0,"Credit_Score":740,"LTI_Ratio":0.3,"Loan_Purpose":"Home"},
+                {"CustomerID":72,"Months_on_Book":36,"Default_Status":0,"Credit_Score":690,"LTI_Ratio":0.37,"Loan_Purpose":"Car"},
+                {"CustomerID":73,"Months_on_Book":14,"Default_Status":1,"Credit_Score":640,"LTI_Ratio":0.49,"Loan_Purpose":"Personal"},
+                {"CustomerID":74,"Months_on_Book":36,"Default_Status":0,"Credit_Score":830,"LTI_Ratio":0.18,"Loan_Purpose":"Business"},
+                {"CustomerID":75,"Months_on_Book":36,"Default_Status":0,"Credit_Score":780,"LTI_Ratio":0.25,"Loan_Purpose":"Home"},
+                {"CustomerID":76,"Months_on_Book":21,"Default_Status":1,"Credit_Score":570,"LTI_Ratio":0.62,"Loan_Purpose":"Car"},
+                {"CustomerID":77,"Months_on_Book":36,"Default_Status":0,"Credit_Score":720,"LTI_Ratio":0.35,"Loan_Purpose":"Personal"},
+                {"CustomerID":78,"Months_on_Book":17,"Default_Status":1,"Credit_Score":590,"LTI_Ratio":0.57,"Loan_Purpose":"Business"},
+                {"CustomerID":79,"Months_on_Book":36,"Default_Status":0,"Credit_Score":800,"LTI_Ratio":0.22,"Loan_Purpose":"Home"},
+                {"CustomerID":80,"Months_on_Book":36,"Default_Status":0,"Credit_Score":750,"LTI_Ratio":0.31,"Loan_Purpose":"Car"},
+                {"CustomerID":81,"Months_on_Book":11,"Default_Status":1,"Credit_Score":620,"LTI_Ratio":0.53,"Loan_Purpose":"Personal"},
+                {"CustomerID":82,"Months_on_Book":29,"Default_Status":1,"Credit_Score":560,"LTI_Ratio":0.65,"Loan_Purpose":"Business"},
+                {"CustomerID":83,"Months_on_Book":36,"Default_Status":0,"Credit_Score":790,"LTI_Ratio":0.26,"Loan_Purpose":"Home"},
+                {"CustomerID":84,"Months_on_Book":36,"Default_Status":0,"Credit_Score":700,"LTI_Ratio":0.36,"Loan_Purpose":"Car"},
+                {"CustomerID":85,"Months_on_Book":16,"Default_Status":1,"Credit_Score":610,"LTI_Ratio":0.51,"Loan_Purpose":"Personal"},
+                {"CustomerID":86,"Months_on_Book":36,"Default_Status":0,"Credit_Score":760,"LTI_Ratio":0.28,"Loan_Purpose":"Business"},
+                {"CustomerID":87,"Months_on_Book":36,"Default_Status":0,"Credit_Score":710,"LTI_Ratio":0.34,"Loan_Purpose":"Home"},
+                {"CustomerID":88,"Months_on_Book":25,"Default_Status":1,"Credit_Score":600,"LTI_Ratio":0.56,"Loan_Purpose":"Car"},
+                {"CustomerID":89,"Months_on_Book":36,"Default_Status":0,"Credit_Score":820,"LTI_Ratio":0.19,"Loan_Purpose":"Personal"},
+                {"CustomerID":90,"Months_on_Book":13,"Default_Status":1,"Credit_Score":580,"LTI_Ratio":0.59,"Loan_Purpose":"Business"},
+                {"CustomerID":91,"Months_on_Book":36,"Default_Status":0,"Credit_Score":770,"LTI_Ratio":0.27,"Loan_Purpose":"Home"},
+                {"CustomerID":92,"Months_on_Book":36,"Default_Status":0,"Credit_Score":730,"LTI_Ratio":0.32,"Loan_Purpose":"Car"},
+                {"CustomerID":93,"Months_on_Book":20,"Default_Status":1,"Credit_Score":630,"LTI_Ratio":0.48,"Loan_Purpose":"Personal"},
+                {"CustomerID":94,"Months_on_Book":36,"Default_Status":0,"Credit_Score":780,"LTI_Ratio":0.24,"Loan_Purpose":"Business"},
+                {"CustomerID":95,"Months_on_Book":36,"Default_Status":0,"Credit_Score":690,"LTI_Ratio":0.38,"Loan_Purpose":"Home"},
+                {"CustomerID":96,"Months_on_Book":18,"Default_Status":1,"Credit_Score":590,"LTI_Ratio":0.58,"Loan_Purpose":"Car"},
+                {"CustomerID":97,"Months_on_Book":36,"Default_Status":0,"Credit_Score":810,"LTI_Ratio":0.21,"Loan_Purpose":"Personal"},
+                {"CustomerID":98,"Months_on_Book":10,"Default_Status":1,"Credit_Score":550,"LTI_Ratio":0.64,"Loan_Purpose":"Business"},
+                {"CustomerID":99,"Months_on_Book":36,"Default_Status":0,"Credit_Score":740,"LTI_Ratio":0.3,"Loan_Purpose":"Home"},
+                {"CustomerID":100,"Months_on_Book":28,"Default_Status":0,"Credit_Score":700,"LTI_Ratio":0.35,"Loan_Purpose":"Car"}
+            ];
+
+            // Static results from SPSS Cox Regression
+            const hazardRatios = {
+                labels: ['Business Loan', 'Personal Loan', 'LTI Ratio (>1)', 'Credit Score (<1)'],
+                data: [2.85, 1.75, 1.52, 0.98] 
+            };
+            
+            // --- STABLE COLOR MAPPING (NEW COLORFUL THEME) ---
+            const PURPOSE_COLORS = {
+                'Home': '#3b82f6',      // Blue-500
+                'Business': '#ec4899',   // Pink-500
+                'Personal': '#f59e0b',  // Amber-500
+                'Car': '#14b8a6',       // Teal-500
+                'Other': '#9ca3af'      // Gray-400
+            };
+
+            // --- 2. CHART SETUP ---
+            let charts = {};
+            const chartConfigs = {
+                survivalCurveChart: { type: 'line', data: { datasets: [{ tension: 0.2, fill: false }] } },
+                loanPurposeChart: { type: 'doughnut', options: { responsive: true, maintainAspectRatio: false, cutout: '60%' } },
+                hazardRatioChart: {
+                    type: 'bar',
+                    data: {
+                        labels: hazardRatios.labels,
+                        datasets: [{
+                            label: 'Hazard Ratio',
+                            data: hazardRatios.data,
+                            backgroundColor: hazardRatios.data.map(d => d > 1 ? 'var(--danger-accent)' : 'var(--success-accent)')
+                        }]
+                    },
+                    options: { indexAxis: 'y', scales: { x: { beginAtZero: true, title: {display: true, text: 'Hazard Ratio'} } } }
+                },
+                creditScoreDistributionChart: {
+                    type: 'bar',
+                    options: { scales: { y: { beginAtZero: true, title: {display: true, text: 'Number of Loans'} }, x: { title: {display: true, text: 'Credit Score Bins'} } } }
+                }
+            };
+
+            // Global Chart Defaults
+            Chart.defaults.color = 'rgba(243, 244, 246, 0.8)';
+            Chart.defaults.font.family = "'Poppins', sans-serif";
+            Chart.defaults.borderColor = 'rgba(74, 85, 104, 0.5)';
+
+
+            for (const chartId in chartConfigs) {
+                const ctx = document.getElementById(chartId).getContext('2d');
+                charts[chartId] = new Chart(ctx, chartConfigs[chartId]);
+            }
+
+            // --- 3. DOM ELEMENTS ---
+            const filters = {
+                creditScoreMin: document.getElementById('creditScoreMin'),
+                creditScoreMax: document.getElementById('creditScoreMax'),
+                ltiRatioMin: document.getElementById('ltiRatioMin'),
+                ltiRatioMax: document.getElementById('ltiRatioMax'),
+                loanPurpose: document.getElementById('loanPurpose')
+            };
+
+            const kpis = {
+                totalLoans: document.getElementById('totalLoans'),
+                defaultRate: document.getElementById('defaultRate'),
+                avgTimeToDefault: document.getElementById('avgTimeToDefault'),
+                avgCreditScore: document.getElementById('avgCreditScore')
+            };
+            
+            const valueDisplays = {
+                creditScore: document.getElementById('creditScoreValue'),
+                ltiRatio: document.getElementById('ltiRatioValue')
+            };
+
+            // --- 4. CORE LOGIC ---
+            function updateDashboard() {
+                const csMin = parseFloat(filters.creditScoreMin.value);
+                const csMax = parseFloat(filters.creditScoreMax.value);
+                const ltiMin = parseFloat(filters.ltiRatioMin.value);
+                const ltiMax = parseFloat(filters.ltiRatioMax.value);
+                const purpose = filters.loanPurpose.value;
+
+                valueDisplays.creditScore.textContent = `${csMin} - ${csMax}`;
+                valueDisplays.ltiRatio.textContent = `${ltiMin.toFixed(2)} - ${ltiMax.toFixed(2)}`;
+
+                const filteredData = loanData.filter(d => 
+                    d.Credit_Score >= csMin && d.Credit_Score <= csMax &&
+                    d.LTI_Ratio >= ltiMin && d.LTI_Ratio <= ltiMax &&
+                    (purpose === 'All' || d.Loan_Purpose === purpose)
+                );
+
+                updateKPIs(filteredData);
+                updateSurvivalCurve(filteredData);
+                updateLoanPurposeChart(filteredData);
+                updateCreditScoreDistribution(filteredData);
+            }
+
+            function updateKPIs(data) {
+                kpis.totalLoans.textContent = data.length;
+                const totalDefaults = data.reduce((sum, d) => sum + d.Default_Status, 0);
+                const defaultRate = data.length > 0 ? (totalDefaults / data.length) * 100 : 0;
+                kpis.defaultRate.textContent = `${defaultRate.toFixed(1)}%`;
+
+                const defaultedLoans = data.filter(d => d.Default_Status === 1);
+                const totalTimeToDefault = defaultedLoans.reduce((sum, d) => sum + d.Months_on_Book, 0);
+                const avgTime = defaultedLoans.length > 0 ? (totalTimeToDefault / defaultedLoans.length) : 0;
+                kpis.avgTimeToDefault.textContent = `${avgTime.toFixed(1)}m`;
+
+                const totalScore = data.reduce((sum, d) => sum + d.Credit_Score, 0);
+                const avgScore = data.length > 0 ? totalScore / data.length : 0;
+                kpis.avgCreditScore.textContent = Math.round(avgScore);
+            }
+            
+            function calculateKaplanMeier(data) {
+                if (data.length === 0) return { labels: [], survival: [] };
+                const timePoints = [...new Set(data.map(d => d.Months_on_Book))].sort((a, b) => a - b);
+                let survivalProbability = 1.0;
+                const survivalCurve = [{ t: 0, p: 1.0 }];
+
+                for (const t of timePoints) {
+                    const atRisk = data.filter(d => d.Months_on_Book >= t).length;
+                    const events = data.filter(d => d.Months_on_Book === t && d.Default_Status === 1).length;
+                    if (atRisk > 0) survivalProbability *= (1 - (events / atRisk));
+                    survivalCurve.push({ t: t, p: survivalProbability });
+                }
+                
+                return { labels: survivalCurve.map(p => p.t), survival: survivalCurve.map(p => p.p) };
+            }
+
+            function updateSurvivalCurve(data) {
+                const { labels, survival } = calculateKaplanMeier(data);
+                charts.survivalCurveChart.data.labels = labels;
+                charts.survivalCurveChart.data.datasets[0].data = survival;
+                charts.survivalCurveChart.data.datasets[0].label = 'Survival Probability';
+                charts.survivalCurveChart.data.datasets[0].borderColor = 'var(--secondary-accent)';
+                charts.survivalCurveChart.options.scales = { y: { beginAtZero: true, max: 1, title: { display: true, text: 'Probability' } }, x: { title: { display: true, text: 'Months on Book' } } };
+                charts.survivalCurveChart.update();
+            }
+
+            function updateLoanPurposeChart(data) {
+                const purposeCounts = data.reduce((acc, d) => {
+                    acc[d.Loan_Purpose] = (acc[d.Loan_Purpose] || 0) + 1;
+                    return acc;
+                }, {});
+                
+                const labels = Object.keys(purposeCounts);
+                charts.loanPurposeChart.data.labels = labels;
+                charts.loanPurposeChart.data.datasets = [{
+                    data: Object.values(purposeCounts),
+                    backgroundColor: labels.map(label => PURPOSE_COLORS[label] || PURPOSE_COLORS['Other']),
+                    borderWidth: 0
+                }];
+                charts.loanPurposeChart.update();
+            }
+            
+            function updateCreditScoreDistribution(data) {
+                const binSize = 25;
+                const bins = {};
+                for (let i = 500; i <= 850; i += binSize) {
+                    bins[`${i}-${i + binSize -1}`] = 0;
+                }
+                data.forEach(d => {
+                    const bin = Math.floor(d.Credit_Score / binSize) * binSize;
+                    const binLabel = `${bin}-${bin + binSize - 1}`;
+                    if (bins[binLabel] !== undefined) bins[binLabel]++;
+                });
+
+                charts.creditScoreDistributionChart.data.labels = Object.keys(bins);
+                charts.creditScoreDistributionChart.data.datasets = [{
+                    label: '# of Loans',
+                    data: Object.values(bins),
+                    backgroundColor: 'var(--primary-accent)'
+                }];
+                charts.creditScoreDistributionChart.update();
+            }
+
+            // --- 5. EVENT LISTENERS ---
+            Object.values(filters).forEach(filter => {
+                filter.addEventListener('input', updateDashboard);
+            });
+
+            // Initial load
+            updateDashboard();
+        });
+    </script>
+</body>
+</html>
+
